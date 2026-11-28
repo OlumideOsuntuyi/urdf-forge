@@ -433,12 +433,13 @@ function About() {
         <img src="./logo.svg" alt="" width={48} height={48} />
         <div>
           <div style={{ fontSize: 18, fontWeight: 650 }}>URDF Forge</div>
-          <div className="muted">Version {__APP_VERSION__}</div>
+          <div className="muted">Built by ENLU · Version {__APP_VERSION__}</div>
         </div>
       </div>
       <p className="dim" style={{ margin: 0 }}>
         An open-source editor that turns STEP and STL CAD models into ROS 2 robot description
-        packages. Released under the Apache License 2.0.
+        packages. Built by ENLU as part of its family of open-source tools, and released under the
+        Apache License 2.0.
       </p>
       <div className="row">
         <button
@@ -452,6 +453,12 @@ function About() {
           onClick={() => openExternal("https://github.com/OlumideOsuntuyi/urdf-forge/issues")}
         >
           Report an issue
+        </button>
+        <button
+          className="btn sm ghost"
+          onClick={() => openExternal("https://github.com/OlumideOsuntuyi")}
+        >
+          More from ENLU
         </button>
       </div>
       <b>Built with</b>

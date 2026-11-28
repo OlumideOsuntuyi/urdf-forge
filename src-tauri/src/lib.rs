@@ -1,8 +1,14 @@
+#[cfg(desktop)]
+mod legacy;
 mod mcp;
 mod xacro;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let context = tauri::generate_context!();
+    // Settings, plugins and caches from before the move to the ENLU identifier.
+    #[cfg(desktop)]
+    legacy::migrate(&context.config().identifier);
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
@@ -18,6 +24,6 @@ pub fn run() {
             mcp::mcp_notify_tools_changed,
             xacro::xacro_expand,
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running URDF Forge");
 }

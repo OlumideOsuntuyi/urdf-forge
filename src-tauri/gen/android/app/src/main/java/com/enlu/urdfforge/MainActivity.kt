@@ -1,4 +1,4 @@
-package io.github.olumideosuntuyi.urdfforge
+package com.enlu.urdfforge
 
 import android.os.Bundle
 import androidx.activity.enableEdgeToEdge

@@ -8,7 +8,8 @@
   <strong>Turn CAD into ROS 2 robots.</strong><br>
   Break STEP and STL models into links, set joints and origins, test them in a physics
   preview, and export a ROS 2 package that runs in Gazebo.<br>
-  Native desktop app for Windows, macOS and Linux, plus Android tablets.
+  Native desktop app for Windows, macOS and Linux, plus Android tablets.<br>
+  Built by ENLU, part of the <a href="#enlu-open-source">ENLU open-source family</a>.
 </p>
 
 <p align="center">
@@ -250,6 +251,16 @@ URDF Forge stands on the work of many open-source projects:
 
 Samples are downloaded from their authors' repositories and keep their own licences; check
 each card before redistributing a robot or world.
+
+## ENLU open source
+
+URDF Forge is built by ENLU and is part of its family of open projects:
+
+| Project                                                                 | What it is                                                         |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| [URDF Forge](https://github.com/OlumideOsuntuyi/urdf-forge)             | This app: CAD to ROS 2 robot descriptions, with a physics preview. |
+| [ENLU Diffusion](https://github.com/OlumideOsuntuyi/enlu-diffusion)     | Local image generation, datasets and LoRA training.                |
+| [ENLU SDK for Unity](https://github.com/OlumideOsuntuyi/ENLU-Unity-SDK) | Unity integration for ENLU WebService.                             |
 
 ## License
 
