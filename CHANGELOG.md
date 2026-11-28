@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- URDF Forge is now built by ENLU. The About tab says so and links to more ENLU projects; the
+  installers list ENLU as publisher.
+- The app identifier is now `com.enlu.urdfforge` (was `io.github.olumideosuntuyi.urdfforge`).
+  On Windows, macOS and Linux the first start moves your settings, plugins, caches and
+  webview data from the old folders. On Android the new identifier installs as a separate
+  app: uninstall the old one after moving any projects you keep in its storage.
+
 ## [0.2.0] - 2026-11-10
 
 ### Added

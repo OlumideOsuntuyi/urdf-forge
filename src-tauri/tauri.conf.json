@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "URDF Forge",
   "version": "0.2.0",
-  "identifier": "io.github.olumideosuntuyi.urdfforge",
+  "identifier": "com.enlu.urdfforge",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://127.0.0.1:1420",
@@ -37,10 +37,10 @@
     "active": true,
     "targets": "all",
     "category": "DeveloperTool",
-    "publisher": "URDF Forge contributors",
-    "copyright": "Copyright 2026 URDF Forge contributors. Apache-2.0.",
+    "publisher": "ENLU",
+    "copyright": "Copyright 2026 ENLU and the URDF Forge contributors. Apache-2.0.",
     "shortDescription": "STEP/STL to ROS 2 robot descriptions",
-    "longDescription": "URDF Forge imports STEP and STL CAD models, breaks them into links, sets joints and hierarchy, previews motion and physics, and exports ROS 2 description packages for Humble, Jazzy, Kilted, Lyrical and Rolling.",
+    "longDescription": "URDF Forge imports STEP and STL CAD models, breaks them into links, sets joints and hierarchy, previews motion and physics, and exports ROS 2 description packages for Humble, Jazzy, Kilted, Lyrical and Rolling. Built by ENLU.",
     "licenseFile": "../LICENSE",
     "icon": [
       "icons/32x32.png",

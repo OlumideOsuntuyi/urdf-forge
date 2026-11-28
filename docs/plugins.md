@@ -8,9 +8,13 @@ library. Two complete examples live in [`plugins/examples`](../plugins/examples)
 
 1. Open **Settings → Plugins** and press **Open folder**. The folder is
    `<app data>/plugins`, for example:
-   - Windows: `%APPDATA%\io.github.olumideosuntuyi.urdfforge\plugins`
-   - macOS: `~/Library/Application Support/io.github.olumideosuntuyi.urdfforge/plugins`
-   - Linux: `~/.local/share/io.github.olumideosuntuyi.urdfforge/plugins`
+   - Windows: `%APPDATA%\com.enlu.urdfforge\plugins`
+   - macOS: `~/Library/Application Support/com.enlu.urdfforge/plugins`
+   - Linux: `~/.local/share/com.enlu.urdfforge/plugins`
+
+   Versions up to 0.2.0 used `io.github.olumideosuntuyi.urdfforge` instead. The first start
+   of a newer version moves that folder to the new name.
+
 2. Copy the plugin's folder in, so you have `plugins/<plugin>/manifest.json`.
 3. Press **Reload**, then switch the plugin on.
 
