@@ -79,7 +79,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
         with:
           # The default also installs "tools", which the SDK no longer provides.
           packages: platform-tools
