@@ -17,6 +17,7 @@ import { loadPlugins, setPluginEnabled, usePlugins } from "@/plugins/host";
 import { mcpStatus, setMcpServer, type McpStatus } from "@/mcp/bridge";
 import { listTools } from "@/mcp/tools";
 import { isTauri, openExternal, openFolder, pluginsDir } from "@/platform";
+import { runCommand } from "@/commands/registry";
 import { Dialog } from "./Dialog";
 import { CheckRow, Field, NumberField, Segmented, Toggle } from "../controls";
 
@@ -144,6 +145,27 @@ function General() {
       <CheckRow checked={s.showWelcome} onChange={(v) => s.update({ showWelcome: v })}>
         Show the welcome card when the robot is empty
       </CheckRow>
+      <CheckRow
+        checked={s.autoCheckUpdates}
+        onChange={(v) => s.update({ autoCheckUpdates: v, skippedVersion: "" })}
+      >
+        Check GitHub for new versions at startup (once a day)
+      </CheckRow>
+      <div className="row">
+        <button className="btn sm" onClick={() => runCommand("app.checkUpdates")}>
+          <RefreshCw size={13} /> Check for updates now
+        </button>
+        <button className="btn sm ghost" onClick={() => runCommand("app.tours")}>
+          Guided tours…
+        </button>
+        <button
+          className="btn sm ghost"
+          disabled={!s.toursSeen.length}
+          onClick={() => s.update({ toursSeen: [] })}
+        >
+          Offer the tour again
+        </button>
+      </div>
       <div className="callout info">
         <Info size={14} />
         <span>
@@ -160,10 +182,11 @@ function Plugins() {
   const trusted = useSettings((s) => s.trustedPlugins);
   const [dir, setDir] = useState("");
   useEffect(() => {
-    if (isTauri())
+    if (isTauri()) {
       pluginsDir()
         .then(setDir)
         .catch(() => {});
+    }
   }, []);
   return (
     <>
@@ -222,8 +245,9 @@ function Plugins() {
                           !window.confirm(
                             `Enable ${p.manifest.name}? It will be able to read and change your projects and files.`,
                           )
-                        )
+                        ) {
                           return;
+                        }
                         useSettings
                           .getState()
                           .update({ trustedPlugins: [...trusted, p.manifest.id] });
@@ -302,7 +326,9 @@ function Mcp() {
     update({ mcpEnabled: on });
     const s = await setMcpServer(on, port);
     setStatus(s);
-    if (s.error) app().toast(s.error, "error");
+    if (s.error) {
+      app().toast(s.error, "error");
+    }
   };
   return (
     <>
@@ -340,9 +366,13 @@ function Mcp() {
             max={65535}
             step={1}
             onChange={(v, final) => {
-              if (!final) return;
+              if (!final) {
+                return;
+              }
               update({ mcpPort: Math.round(v) });
-              if (enabled) setMcpServer(true, Math.round(v)).then(setStatus);
+              if (enabled) {
+                setMcpServer(true, Math.round(v)).then(setStatus);
+              }
             }}
           />
         </div>
@@ -441,6 +471,12 @@ function About() {
         packages. Released under the Apache License 2.0.
       </p>
       <div className="row">
+        <button className="btn sm primary" onClick={() => runCommand("app.checkUpdates")}>
+          <RefreshCw size={13} /> Check for updates
+        </button>
+        <button className="btn sm" onClick={() => runCommand("app.changelog")}>
+          Changelog
+        </button>
         <button
           className="btn sm"
           onClick={() => openExternal("https://github.com/OlumideOsuntuyi/urdf-forge")}

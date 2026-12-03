@@ -1,18 +1,20 @@
 # Tutorials
 
-Step-by-step projects, each 10 to 30 minutes. They build on each other but can be read on
+Step-by-step projects, each 10 to 30 minutes. Inside the app, **Help → Guided tours** walks
+through the essentials on the real controls. They build on each other but can be read on
 their own. For quick answers use [HOWTOUSE.md](../../HOWTOUSE.md); for every option in detail
 use the [user guide](../user-guide.md).
 
-| #   | Tutorial                                                         | You will learn                                                                  |
-| --- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| 1   | [Your first robot from a STEP file](01-first-robot-from-step.md) | Import CAD, split it into links, place joint origins and axes, check the result |
-| 2   | [A rover from components](02-rover-from-components.md)           | Model a robot without CAD from the parametric component library                 |
-| 3   | [Drive, walk and test in physics](03-drive-walk-and-test.md)     | Physics mode, behaviours, teleop, test environments and sample robots           |
-| 4   | [Materials, lighting and looks](04-materials-and-lighting.md)    | PBR presets, ambientCG textures, HDRI reflections, lit/unlit, grid and themes   |
-| 5   | [Export and run in Gazebo](05-export-and-run-in-gazebo.md)       | Validation, the ROS 2 package, ros2_control, launch files and worlds            |
-| 6   | [Automate with an AI assistant (MCP)](06-automate-with-mcp.md)   | Connect a client and edit robots by asking                                      |
-| 7   | [Write a plugin](07-write-a-plugin.md)                           | Add a command, an exporter and an MCP tool in JavaScript                        |
+| #   | Tutorial                                                           | You will learn                                                                  |
+| --- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| 1   | [Your first robot from a STEP file](01-first-robot-from-step.md)   | Import CAD, split it into links, place joint origins and axes, check the result |
+| 2   | [A rover from components](02-rover-from-components.md)             | Model a robot without CAD from the parametric component library                 |
+| 3   | [Drive, walk and test in physics](03-drive-walk-and-test.md)       | Physics mode, behaviours, teleop, test environments and sample robots           |
+| 4   | [Materials, lighting and looks](04-materials-and-lighting.md)      | PBR presets, ambientCG textures, HDRI reflections, lit/unlit, grid and themes   |
+| 5   | [Export and run in Gazebo](05-export-and-run-in-gazebo.md)         | Validation, the ROS 2 package, ros2_control, launch files and worlds            |
+| 6   | [Automate with an AI assistant (MCP)](06-automate-with-mcp.md)     | Connect a client and edit robots by asking                                      |
+| 7   | [Write a plugin](07-write-a-plugin.md)                             | Add a command, an exporter and an MCP tool in JavaScript                        |
+| 8   | [Light collisions and capable motors](08-collisions-and-motors.md) | Simplify collision meshes, convex pieces, motor models and step tests           |
 
 ## Before you start
 

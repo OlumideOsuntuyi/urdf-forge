@@ -32,6 +32,16 @@ export interface Settings {
   recentCommands: string[];
   cadQuality: "draft" | "normal" | "fine";
   showWelcome: boolean;
+  /** Check GitHub for a newer release at startup (at most once a day). */
+  autoCheckUpdates: boolean;
+  /** When the last update check ran, ms since epoch. */
+  lastUpdateCheck: number;
+  /** A release the user chose not to be reminded about. */
+  skippedVersion: string;
+  /** The version whose changelog was last shown; a newer build shows "What's new". */
+  lastSeenVersion: string;
+  /** Tour ids the user has finished or dismissed. */
+  toursSeen: string[];
 }
 
 interface Actions {
@@ -56,6 +66,11 @@ export const useSettings = create<Settings & Actions>()(
       recentCommands: [],
       cadQuality: "normal",
       showWelcome: true,
+      autoCheckUpdates: true,
+      lastUpdateCheck: 0,
+      skippedVersion: "",
+      lastSeenVersion: "",
+      toursSeen: [],
       update: (p) => set(p),
       pushRecentCommand: (id) =>
         set((s) => ({
@@ -68,14 +83,26 @@ export const useSettings = create<Settings & Actions>()(
     }),
     {
       name: "urdf-forge.settings",
-      version: 3,
+      version: 4,
       // v2: the MCP server became on by default. v3: optional MCP access token.
+      // v4: update checks, "What's new" and guided tours.
       migrate: (state, version) => {
         const s = state as Partial<Settings>;
-        if (version < 2) s.mcpEnabled = true;
+        if (version < 2) {
+          s.mcpEnabled = true;
+        }
         if (version < 3) {
           s.mcpRequireToken = false;
           s.mcpToken = "";
+        }
+        if (version < 4) {
+          s.autoCheckUpdates = true;
+          s.lastUpdateCheck = 0;
+          s.skippedVersion = "";
+          // Existing users already know the app: no tour prompt, and "What's new" on the
+          // first start of this version.
+          s.lastSeenVersion = "0.2.0";
+          s.toursSeen = ["basics"];
         }
         return s as Settings & Actions;
       },

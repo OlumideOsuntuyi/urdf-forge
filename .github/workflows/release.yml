@@ -68,6 +68,9 @@ jobs:
   android:
     name: Android
     runs-on: ubuntu-latest
+    env:
+      # Job level, so the signing step's `if` can see it (a step cannot read its own env there).
+      ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -98,16 +101,23 @@ jobs:
       - name: Signing key
         if: env.ANDROID_KEYSTORE != ''
         env:
-          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           echo "$ANDROID_KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.jks"
           cat > src-tauri/gen/android/keystore.properties <<EOF
           storeFile=$RUNNER_TEMP/release.jks
-          password=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}
+          password=$KEYSTORE_PASSWORD
+          keyAlias=$KEY_ALIAS
           EOF
       - name: Build APK
         run: npx tauri android build --apk
+      - name: Check the APK is signed
+        if: env.ANDROID_KEYSTORE != ''
+        run: |
+          apk=$(find src-tauri/gen/android/app/build/outputs/apk -name '*release*.apk' | head -n1)
+          case "$apk" in *unsigned*|"") echo "::error::No signed release APK was built"; exit 1;; esac
+          "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" verify "$apk"
       - name: Attach to the draft release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

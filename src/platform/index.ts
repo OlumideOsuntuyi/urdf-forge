@@ -95,6 +95,8 @@ export async function writeTree(
   requireTauri();
   for (const [rel, data] of files) {
     const parts = rel.split("/");
+    if (parts.some((p) => p === "" || p === "." || p === ".." || /[\\:]/.test(p)))
+      throw new Error(`Refusing to write "${rel}": it would leave the chosen folder.`);
     const folder = await join(dir, ...parts.slice(0, -1));
     if (parts.length > 1) await mkdir(folder, { recursive: true });
     await writeFile(

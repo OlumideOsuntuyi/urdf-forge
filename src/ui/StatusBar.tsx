@@ -1,10 +1,11 @@
 import { AlertTriangle, Bot, PlugZap, XCircle } from "lucide-react";
-import { useApp } from "@/store/app";
+import { app, useApp } from "@/store/app";
 import { useSettings } from "@/store/settings";
 import { hasJoint } from "@/core/model";
 import { runCommand } from "@/commands/registry";
 import { TARGETS } from "@/core/ros/targets";
 import { useProblems } from "./BottomPanel";
+import { useUpdates } from "@/app/updates";
 
 export function StatusBar({ mcpRunning }: { mcpRunning: boolean }) {
   const model = useApp((s) => s.model);
@@ -13,6 +14,9 @@ export function StatusBar({ mcpRunning }: { mcpRunning: boolean }) {
   const target = useApp((s) => s.gizmoTarget);
   const tool = useApp((s) => s.tool);
   const port = useSettings((s) => s.mcpPort);
+  const update = useUpdates((s) =>
+    s.status === "available" || s.status === "downloaded" ? s.release : null,
+  );
   const problems = useProblems();
   const errors = problems.filter((p) => p.level === "error").length;
   const warnings = problems.length - errors;
@@ -50,6 +54,11 @@ export function StatusBar({ mcpRunning }: { mcpRunning: boolean }) {
         </span>
       )}
       <span className="grow" />
+      {update && (
+        <button onClick={() => app().openDialog("update")} title="A new version is available">
+          <span className="update-dot" /> Update {update.version}
+        </button>
+      )}
       <span title="Default export target">
         <Bot size={12} style={{ verticalAlign: -2 }} />{" "}
         {TARGETS[model.export.defaultTarget].rosLabel} ·{" "}

@@ -82,6 +82,7 @@ const MENUS: Record<string, MenuEntry[]> = {
     "link.collision.hull",
     "link.collision.simplified",
     "link.collision.mesh",
+    "link.collision.simplifyDialog",
     "-",
     "link.recomputeInertia",
     "link.purgeParts",
@@ -93,6 +94,7 @@ const MENUS: Record<string, MenuEntry[]> = {
     "-",
     "sim.playPause",
     "sim.reset",
+    "sim.motorTest",
     { label: "Environment" },
     "env.use.flat",
     "env.use.ramps",
@@ -104,7 +106,18 @@ const MENUS: Record<string, MenuEntry[]> = {
     "env.use.tabletop",
     "env.browse",
   ],
-  Help: ["app.shortcuts", "app.plugins", "app.mcp", "-", "app.about"],
+  Help: [
+    "app.tours",
+    "app.shortcuts",
+    "-",
+    "app.changelog",
+    "app.checkUpdates",
+    "-",
+    "app.plugins",
+    "app.mcp",
+    "-",
+    "app.about",
+  ],
 };
 
 export function TitleBar() {
@@ -126,7 +139,7 @@ export function TitleBar() {
         <img src="./logo.svg" alt="" />
         <span>URDF Forge</span>
       </div>
-      <nav className="menus" aria-label="Main menu">
+      <nav className="menus" aria-label="Main menu" data-tour="menus">
         {Object.entries(MENUS).map(([k, v]) => (
           <MenuButton key={k} label={k} entries={v} />
         ))}

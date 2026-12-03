@@ -14,7 +14,25 @@ val tauriProperties = Properties().apply {
     }
 }
 
+// Written by the release workflow from repository secrets; never committed.
+val keystorePropertiesFile = rootProject.file("keystore.properties")
+val keystoreProperties = Properties().apply {
+    if (keystorePropertiesFile.exists()) {
+        keystorePropertiesFile.inputStream().use { load(it) }
+    }
+}
+
 android {
+    signingConfigs {
+        create("release") {
+            if (keystorePropertiesFile.exists()) {
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("password")
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("password")
+            }
+        }
+    }
     compileSdk = 37
     namespace = "io.github.olumideosuntuyi.urdfforge"
     defaultConfig {
@@ -39,6 +57,10 @@ android {
             }
         }
         getByName("release") {
+            // Unsigned when no keystore.properties is present (local builds without a key).
+            if (keystorePropertiesFile.exists()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             optimization {
                enable = true
             }

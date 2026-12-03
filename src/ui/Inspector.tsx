@@ -37,6 +37,7 @@ import {
   type Link,
   type Material,
   type MeshAsset,
+  type MotorSpec,
   type RobotModel,
   type SensorType,
   type Visual,
@@ -54,6 +55,8 @@ import { splitComponents } from "@/core/mesh/ops";
 import { meshStore } from "@/store/meshStore";
 import { runCommand } from "@/commands/registry";
 import { diffDriveFor } from "@/app/diffDrive";
+import { motorGains, motorOf } from "@/sim/motor";
+import { openMotorTest } from "./MotorsPanel";
 import {
   Field,
   NumberField,
@@ -72,12 +75,14 @@ export function Inspector() {
   const model = useApp((s) => s.model);
   const sel = useApp((s) => s.selection);
   let body: ReactNode;
-  if (!sel) body = <RobotInspector model={model} />;
-  else if (sel.kind === "mesh") {
+  if (!sel) {
+    body = <RobotInspector model={model} />;
+  } else if (sel.kind === "mesh") {
     const a = model.meshes.find((x) => x.id === sel.meshId);
     body = a ? <PartInspector asset={a} model={model} /> : <RobotInspector model={model} />;
-  } else if (sel.kind === "material") body = <RobotInspector model={model} />;
-  else {
+  } else if (sel.kind === "material") {
+    body = <RobotInspector model={model} />;
+  } else {
     const L = linkById(model, sel.linkId);
     body = L ? (
       <LinkInspector link={L} model={model} focus={"compId" in sel ? sel.compId : null} />
@@ -86,7 +91,7 @@ export function Inspector() {
     );
   }
   return (
-    <aside className="side right" aria-label="Inspector">
+    <aside className="side right" aria-label="Inspector" data-tour="inspector">
       <div className="panel-body inspector">{body}</div>
     </aside>
   );
@@ -109,7 +114,9 @@ function LinkInspector({
       (m) => {
         const x = linkById(m, id)!;
         fn(x);
-        if (recompute && x.inertial.auto) recomputeInertialIn(m, id);
+        if (recompute && x.inertial.auto) {
+          recomputeInertialIn(m, id);
+        }
       },
       key && `${id}.${key}`,
     );
@@ -128,8 +135,9 @@ function LinkInspector({
             value={L.name}
             onCommit={(v) => {
               const n = safeName(v);
-              if (model.links.some((x) => x.name === n && x.id !== id))
+              if (model.links.some((x) => x.name === n && x.id !== id)) {
                 return app().toast(`A link named ${n} already exists.`, "warning");
+              }
               upd((x) => (x.name = n));
             }}
           />
@@ -419,7 +427,7 @@ function LinkInspector({
         <div className="muted" style={{ fontSize: "var(--fs-xs)" }}>
           Replace with geometry fitted to the visual. Primitives and convex hulls simulate fastest.
         </div>
-        <div className="chips">
+        <div className="chips" data-tour="collision-tools">
           {(
             [
               ["box", "Box"],
@@ -438,6 +446,13 @@ function LinkInspector({
               {label}
             </button>
           ))}
+          <button
+            className="chip-btn"
+            title="Simplify the mesh or split it into convex pieces, with a preview"
+            onClick={() => app().openDialog("collision", { linkId: id })}
+          >
+            Simplify…
+          </button>
         </div>
       </Section>
 
@@ -475,6 +490,7 @@ function LinkInspector({
           <CheckRow checked={L.controlled} onChange={(v) => upd((x) => (x.controlled = v))}>
             Include in ros2_control
           </CheckRow>
+          <MotorFields link={L} upd={upd} />
         </Section>
       )}
 
@@ -650,6 +666,99 @@ function LinkInspector({
   );
 }
 
+/** Actuator model for the physics preview: torque curve, rotor inertia and controller gains. */
+function MotorFields({
+  link: L,
+  upd,
+}: {
+  link: Link;
+  upd: (fn: (l: Link) => void, key?: string) => void;
+}) {
+  const spec = motorOf(L);
+  const rotary = L.joint.type !== "prismatic";
+  const set = (p: Partial<MotorSpec>, key?: string) =>
+    upd((x) => {
+      x.motor = { ...x.motor, ...p };
+    }, key);
+  const auto = motorGains({ ...spec, kp: 0, kd: 0 }, L.joint.effort);
+  return (
+    <div className="col" style={{ gap: 6 }} data-tour="motor-fields">
+      <div className="menu-label" style={{ paddingLeft: 0 }}>
+        Motor (physics preview)
+      </div>
+      <Field
+        label="Torque model"
+        title="Ideal: full effort up to the velocity limit. DC motor: torque falls as speed rises."
+      >
+        <Select
+          value={spec.model}
+          options={[
+            { value: "dc", label: "DC motor (torque falls with speed)" },
+            { value: "ideal", label: "Ideal (full effort to the limit)" },
+          ]}
+          onChange={(v) => set({ model: v })}
+        />
+      </Field>
+      {spec.model === "dc" && (
+        <Field
+          label="No-load speed"
+          title="Speed at which the motor's torque reaches zero, as a multiple of the joint's velocity limit."
+        >
+          <NumberField
+            value={spec.noLoadFactor}
+            min={1}
+            precision={2}
+            onChange={(v) => set({ noLoadFactor: Math.max(1, v) }, "motor.noload")}
+          />
+        </Field>
+      )}
+      {rotary && (
+        <Field
+          label="Armature"
+          title="Rotor inertia times the gear ratio squared. Geared motors feel much heavier than their link."
+        >
+          <NumberField
+            value={spec.armature}
+            unit="kgm2"
+            min={0}
+            onChange={(v) => set({ armature: Math.max(0, v) }, "motor.armature")}
+          />
+        </Field>
+      )}
+      <Field label="Kp" title={`Stiffness. 0 = automatic (${auto.kp.toPrecision(3)}).`}>
+        <NumberField
+          value={spec.kp}
+          min={0}
+          onChange={(v) => set({ kp: Math.max(0, v) }, "motor.kp")}
+        />
+      </Field>
+      <Field label="Kd" title={`Damping. 0 = automatic (${auto.kd.toPrecision(3)}).`}>
+        <NumberField
+          value={spec.kd}
+          min={0}
+          onChange={(v) => set({ kd: Math.max(0, v) }, "motor.kd")}
+        />
+      </Field>
+      <Field label="Ki" title="Integral gain; removes the steady offset gravity leaves. 0 = off.">
+        <NumberField
+          value={spec.ki}
+          min={0}
+          onChange={(v) => set({ ki: Math.max(0, v) }, "motor.ki")}
+        />
+      </Field>
+      <button
+        className="btn sm"
+        onClick={() => {
+          app().select({ kind: "link", linkId: L.id });
+          openMotorTest();
+        }}
+      >
+        <Gauge size={13} /> Test this motor…
+      </button>
+    </div>
+  );
+}
+
 function primitive(k: "box" | "cylinder" | "sphere"): Geometry {
   return k === "box"
     ? { type: "box", size: [0.1, 0.1, 0.1] }
@@ -677,9 +786,13 @@ function ComponentCard({
       (m) => {
         const L = linkById(m, link.id)!;
         const c = (L[list] as (Visual | Collision)[]).find((x) => x.id === comp.id);
-        if (!c) return;
+        if (!c) {
+          return;
+        }
         fn(c);
-        if (kind === "visual" && L.inertial.auto) recomputeInertialIn(m, L.id);
+        if (kind === "visual" && L.inertial.auto) {
+          recomputeInertialIn(m, L.id);
+        }
       },
       key && `${comp.id}.${key}`,
     );
@@ -707,9 +820,14 @@ function ComponentCard({
             e.stopPropagation();
             edit((m) => {
               const L = linkById(m, link.id)!;
-              if (kind === "visual") L.visuals = L.visuals.filter((x) => x.id !== comp.id);
-              else L.collisions = L.collisions.filter((x) => x.id !== comp.id);
-              if (L.inertial.auto) recomputeInertialIn(m, L.id);
+              if (kind === "visual") {
+                L.visuals = L.visuals.filter((x) => x.id !== comp.id);
+              } else {
+                L.collisions = L.collisions.filter((x) => x.id !== comp.id);
+              }
+              if (L.inertial.auto) {
+                recomputeInertialIn(m, L.id);
+              }
             });
           }}
         >
@@ -967,9 +1085,13 @@ function PartInspector({ asset, model }: { asset: MeshAsset; model: RobotModel }
             title="Split into connected bodies"
             onClick={() => {
               const pos = meshStore.get(asset.id);
-              if (!pos) return;
+              if (!pos) {
+                return;
+              }
               const parts = splitComponents(pos);
-              if (parts.length < 2) return app().toast("This part is a single connected body.");
+              if (parts.length < 2) {
+                return app().toast("This part is a single connected body.");
+              }
               edit((m) =>
                 parts.forEach((p, i) =>
                   createMeshAsset(
@@ -1011,8 +1133,9 @@ function RobotInspector({ model }: { model: RobotModel }) {
             onCommit={(v) =>
               edit((m) => {
                 const n = safeName(v, "robot");
-                if (m.packageName === `${m.robot}_description`)
+                if (m.packageName === `${m.robot}_description`) {
                   m.packageName = `${n.toLowerCase()}_description`;
+                }
                 m.robot = n;
               })
             }
@@ -1067,7 +1190,9 @@ function RobotInspector({ model }: { model: RobotModel }) {
             onChange={(v) =>
               edit((m) => {
                 m.export.defaultTarget = v;
-                if (!m.export.targets.includes(v)) m.export.targets.push(v);
+                if (!m.export.targets.includes(v)) {
+                  m.export.targets.push(v);
+                }
               })
             }
           />

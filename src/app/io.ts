@@ -18,7 +18,7 @@ import {
 import { bounds } from "@/core/mesh/massprops";
 import { loadProject, PROJECT_EXT, saveProject } from "@/core/project";
 import { importUrdf } from "@/core/ros/importUrdf";
-import { buildPackage } from "@/core/ros/package";
+import { buildPackage, unsafeExport } from "@/core/ros/package";
 import { newModel, safeName, type RobotModel } from "@/core/model";
 import { validate } from "@/core/validate";
 import { app } from "@/store/app";
@@ -150,17 +150,31 @@ export function commitImport(p: PendingImport, selected: boolean[]): string[] {
   return ids;
 }
 
+/** True when there is nothing unsaved, or the user agrees to lose it. */
+export function confirmDiscard(): boolean {
+  return !app().dirty || window.confirm("Discard unsaved changes?");
+}
+
+const isProject = (f: PickedFile) => f.name.toLowerCase().endsWith(`.${PROJECT_EXT}`);
+const isUrdf = (f: PickedFile) => /\.(urdf|xacro)$/i.test(f.name);
+
 /** Route picked or dropped files to the right importer. */
 export async function importFiles(files: PickedFile[]): Promise<void> {
-  const urdfs = files.filter((f) => /\.(urdf|xacro)$/i.test(f.name));
+  const urdfs = files.filter(isUrdf);
   const meshes = files.filter((f) => /\.(stl|dae|obj)$/i.test(f.name));
+  // Projects and URDFs replace the open robot (and its undo history); CAD files add to it.
+  const replaces = files.some((f) => isProject(f) || isUrdf(f));
+  if (replaces && !confirmDiscard()) {
+    files = files.filter((f) => !isProject(f) && !isUrdf(f) && !meshes.includes(f));
+    if (!files.length) return;
+  }
   for (const f of files) {
     try {
-      if (f.name.toLowerCase().endsWith(`.${PROJECT_EXT}`)) {
+      if (isProject(f)) {
         openProjectBytes(f.bytes, f.path);
         continue;
       }
-      if (/\.(urdf|xacro)$/i.test(f.name)) {
+      if (isUrdf(f)) {
         await importUrdfFile(f, meshes);
         continue;
       }
@@ -334,6 +348,11 @@ export async function exportPackage(as: "folder" | "zip") {
       "warning",
     );
   const files = packageFiles(model);
+  const unsafe = unsafeExport(model, files);
+  if (unsafe) {
+    app().toast(`Export stopped. ${unsafe}`, "error");
+    return;
+  }
   if (as === "folder") {
     const dir = await pickDirectory();
     if (!dir) return;

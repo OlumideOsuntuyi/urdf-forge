@@ -17,6 +17,8 @@ import {
   type TeleopInput,
 } from "./behaviors";
 import { linkById, type RobotModel } from "@/core/model";
+import { useTelemetry } from "./telemetry";
+import { analyzeTest, signalAt, type MotorTestConfig } from "./motorTest";
 
 // Rapier is several megabytes; load it the first time physics mode is used.
 const physicsModule = () => import("./physics");
@@ -47,7 +49,9 @@ export function setTeleopPad(i: TeleopInput | null) {
 }
 
 function teleopInput(): TeleopInput {
-  if (padInput) return padInput;
+  if (padInput) {
+    return padInput;
+  }
   return pressed.size ? inputFromKeys(pressed) : ZERO_INPUT;
 }
 
@@ -89,7 +93,9 @@ const TELEOP_CODES = new Set([
 if (typeof window !== "undefined") {
   const active = (e: KeyboardEvent) => {
     const t = e.target as HTMLElement | null;
-    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return false;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) {
+      return false;
+    }
     return (
       app().mode !== "edit" &&
       !!behavior?.teleop &&
@@ -102,18 +108,24 @@ if (typeof window !== "undefined") {
   window.addEventListener(
     "keydown",
     (e) => {
-      if (!active(e)) return;
+      if (!active(e)) {
+        return;
+      }
       pressed.add(e.code);
       e.preventDefault();
       e.stopImmediatePropagation();
-      if (!app().simRunning) void play();
+      if (!app().simRunning) {
+        void play();
+      }
     },
     { capture: true },
   );
   window.addEventListener(
     "keyup",
     (e) => {
-      if (pressed.delete(e.code)) e.preventDefault();
+      if (pressed.delete(e.code)) {
+        e.preventDefault();
+      }
     },
     { capture: true },
   );
@@ -144,8 +156,12 @@ export function isPlaying() {
 
 export async function play() {
   const s = app();
-  if (s.mode === "edit") s.set("mode", "pose");
-  if (app().mode === "physics" && !physics) await buildPhysics();
+  if (s.mode === "edit") {
+    s.set("mode", "pose");
+  }
+  if (app().mode === "physics" && !physics) {
+    await buildPhysics();
+  }
   s.set("simRunning", true);
   last = performance.now();
   cancelAnimationFrame(raf);
@@ -161,6 +177,7 @@ export function reset() {
   pause();
   physics?.dispose();
   physics = null;
+  clearTelemetry();
   poseTime = 0;
   behaviorTime = 0;
   pressed.clear();
@@ -174,7 +191,9 @@ export async function setMode(mode: "edit" | "pose" | "physics") {
   if (mode === "edit") {
     behavior = null;
     app().set("simBehavior", null);
-  } else chooseBehavior();
+  } else {
+    chooseBehavior();
+  }
   if (mode === "physics") {
     await buildPhysics();
     await play();
@@ -186,7 +205,9 @@ function simModel(): RobotModel {
   const m = structuredClone(app().model);
   for (const id of behavior?.velocityJoints ?? []) {
     const L = linkById(m, id);
-    if (L) L.drive = { ...L.drive, mode: "wheel", target: 0 };
+    if (L) {
+      L.drive = { ...L.drive, mode: "wheel", target: 0 };
+    }
   }
   return m;
 }
@@ -195,12 +216,14 @@ async function buildPhysics() {
   await initPhysics();
   const s = app();
   // Free base for robots that move themselves (wheels, legs); fixed for arms and the rest.
-  if (autoBase)
+  if (autoBase) {
     simOptions.fixedBase = behavior
       ? behavior.id === "arm"
       : !s.model.links.some((l) => l.drive.mode === "wheel");
+  }
   physics?.dispose();
   physics = await createSim(simModel(), meshStore.get, simOptions, s.environment);
+  clearTelemetry();
   host?.setOverrideWorlds(physics.linkWorlds());
 }
 
@@ -214,8 +237,11 @@ export async function restartPhysics() {
     await initPhysics();
     chooseBehavior();
     physics = await createSim(simModel(), meshStore.get, simOptions, app().environment);
+    clearTelemetry();
     host?.setOverrideWorlds(physics.linkWorlds());
-    if (running) await play();
+    if (running) {
+      await play();
+    }
   }
 }
 
@@ -223,20 +249,30 @@ function tick(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   const s = app();
-  if (!s.simRunning) return;
+  if (!s.simRunning) {
+    return;
+  }
   if (s.mode === "physics" && physics) {
     behaviorTime += dt;
     const joints = physics.jointPositions();
-    const commands = behavior?.tick({
-      model: s.model,
-      time: behaviorTime,
-      dt,
-      input: teleopInput(),
-      joints,
-    });
+    const commands: Record<string, number> = {
+      ...behavior?.tick({
+        model: s.model,
+        time: behaviorTime,
+        dt,
+        input: teleopInput(),
+        joints,
+      }),
+    };
+    const test = useTelemetry.getState().test;
+    const testing = test?.status === "running" ? test : null;
+    if (testing) {
+      commands[testing.cfg.linkId] = signalAt(testing.cfg, testing.start, testing.t + dt);
+    }
     physics.step(dt, commands);
     host?.setOverrideWorlds(physics.linkWorlds());
     s.set("jointValues", physics.jointPositions());
+    recordTelemetry(now, physics.motorSamples(), dt);
   } else if (s.mode === "pose" && behavior) {
     // Kinematic preview of the controller: wheel velocities integrate, the rest are positions.
     behaviorTime += dt;
@@ -249,18 +285,22 @@ function tick(now: number) {
       joints: next,
     });
     const velocity = new Set(behavior.velocityJoints);
-    for (const [id, v] of Object.entries(commands))
+    for (const [id, v] of Object.entries(commands)) {
       next[id] = velocity.has(id) ? (next[id] ?? 0) + v * dt : v;
+    }
     s.set("jointValues", next);
   } else if (s.mode === "pose") {
     poseTime += dt;
     const next = { ...s.jointValues };
     for (const L of s.model.links) {
-      if (!hasJoint(s.model, L) || L.joint.type === "fixed") continue;
+      if (!hasJoint(s.model, L) || L.joint.type === "fixed") {
+        continue;
+      }
       const d = L.drive;
       const cur = next[L.id] ?? 0;
-      if (d.mode === "wheel") next[L.id] = clampJoint(L, cur + d.target * dt);
-      else if (d.mode === "servo") {
+      if (d.mode === "wheel") {
+        next[L.id] = clampJoint(L, cur + d.target * dt);
+      } else if (d.mode === "servo") {
         let target = d.target;
         if (d.sweep) {
           const mid = (L.joint.lower + L.joint.upper) / 2;
@@ -281,13 +321,125 @@ function tick(now: number) {
 useApp.subscribe((st, prev) => {
   if (st.behaviorChoice !== prev.behaviorChoice && st.mode !== "edit") {
     chooseBehavior();
-    if (st.mode === "physics") void restartPhysics();
+    if (st.mode === "physics") {
+      void restartPhysics();
+    }
     return;
   }
   if (
     (st.model !== prev.model || st.environment !== prev.environment) &&
     physics &&
     st.mode === "physics"
-  )
+  ) {
     restartPhysics();
+  }
 });
+
+// ------------------------------------------------------------------ telemetry and motor tests
+
+let lastPublish = 0;
+let peaks: Record<string, number> = {};
+
+function clearTelemetry() {
+  peaks = {};
+  const test = useTelemetry.getState().test;
+  useTelemetry.setState({
+    samples: {},
+    peaks: {},
+    test: test?.status === "running" ? { ...test, status: "cancelled" } : test,
+  });
+}
+
+function recordTelemetry(now: number, samples: ReturnType<PhysicsSim["motorSamples"]>, dt: number) {
+  for (const [id, m] of Object.entries(samples)) {
+    if (m.kind !== "passive") {
+      peaks[id] = Math.max(peaks[id] ?? 0, Math.abs(m.torque) / Math.max(m.effort, 1e-9));
+    }
+  }
+  const test = useTelemetry.getState().test;
+  if (test?.status === "running") {
+    const m = samples[test.cfg.linkId];
+    const t = test.t + dt;
+    if (m) {
+      test.points.push({
+        t,
+        target: m.target,
+        value: test.cfg.kind === "velocity" ? m.velocity : m.position,
+        velocity: m.velocity,
+        torque: m.torque,
+        limit: m.limit,
+        saturated: m.saturated,
+      });
+    }
+    test.t = t;
+    if (t >= test.cfg.duration) {
+      const { metrics, findings } = analyzeTest(
+        test.cfg,
+        test.points,
+        test.effort,
+        test.velocityLimit,
+      );
+      useTelemetry.setState({ test: { ...test, status: "done", metrics, findings } });
+    }
+  }
+  // Publish to the UI ten times a second; the test chart redraws with it.
+  if (now - lastPublish > 100) {
+    lastPublish = now;
+    const cur = useTelemetry.getState().test;
+    useTelemetry.setState({
+      samples,
+      peaks: { ...peaks },
+      test: cur?.status === "running" ? { ...cur, points: cur.points } : cur,
+    });
+  }
+}
+
+/**
+ * Drive one joint with a test signal in the physics preview and record the response.
+ * Switches to physics mode first; `fixedBase` pins the robot so the test measures the joint,
+ * not the robot driving away.
+ */
+export async function startMotorTest(cfg: MotorTestConfig, fixedBase = true) {
+  const L = linkById(app().model, cfg.linkId);
+  if (!L) {
+    return;
+  }
+  if (fixedBase !== simOptions.fixedBase) {
+    setFixedBase(fixedBase);
+  }
+  if (app().mode !== "physics") {
+    await setMode("physics");
+  } else {
+    await restartPhysics();
+  }
+  if (!physics) {
+    return;
+  }
+  // Let the robot settle under gravity for a moment so the test starts from rest.
+  for (let i = 0; i < 30; i++) {
+    physics.step(1 / 60);
+  }
+  const m = physics.motorSamples()[L.id];
+  const start = cfg.kind === "velocity" ? 0 : (m?.position ?? physics.jointPositions()[L.id] ?? 0);
+  useTelemetry.setState({
+    test: {
+      cfg,
+      start,
+      t: 0,
+      points: [],
+      status: "running",
+      effort: Math.max(L.joint.effort, 0.1),
+      velocityLimit: L.joint.velocity,
+    },
+  });
+  if (!app().simRunning) {
+    await play();
+  }
+}
+
+export function cancelMotorTest() {
+  const test = useTelemetry.getState().test;
+  if (test?.status === "running") {
+    useTelemetry.setState({ test: { ...test, status: "cancelled" } });
+  }
+}

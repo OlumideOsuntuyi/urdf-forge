@@ -152,6 +152,20 @@ export interface SimDrive {
   sweep: boolean;
 }
 
+/** Actuator model for the physics preview (see sim/motor.ts). Not exported to URDF. */
+export interface MotorSpec {
+  /** "ideal": full effort up to the velocity limit. "dc": torque falls with speed. */
+  model: "ideal" | "dc";
+  /** dc: no-load speed as a multiple of the joint's velocity limit. */
+  noLoadFactor: number;
+  /** Rotor inertia reflected through the gearbox (kg·m², or kg on prismatic joints). */
+  armature: number;
+  /** Position gains. 0 means automatic, derived from the effort limit. */
+  kp: number;
+  kd: number;
+  ki: number;
+}
+
 export interface Link {
   id: string;
   name: string;
@@ -167,6 +181,8 @@ export interface Link {
   /** Include this joint in ros2_control. */
   controlled: boolean;
   drive: SimDrive;
+  /** Actuator model for the physics preview; defaults apply when absent. Not exported. */
+  motor?: Partial<MotorSpec>;
   hidden: boolean;
   /** Current joint position in the editor (pose preview). Not exported. */
   jointValue: number;
@@ -351,10 +367,14 @@ export function jointName(link: Link): string {
 export function uniqueName(base: string, taken: Iterable<string>, fallback = "link"): string {
   const used = new Set(taken);
   const root = safeName(base, fallback);
-  if (!used.has(root)) return root;
+  if (!used.has(root)) {
+    return root;
+  }
   for (let i = 2; ; i++) {
     const n = `${root}_${i}`;
-    if (!used.has(n)) return n;
+    if (!used.has(n)) {
+      return n;
+    }
   }
 }
 
@@ -378,7 +398,9 @@ export function orderedLinks(model: RobotModel): Link[] {
   const out: Link[] = [];
   const seen = new Set<string>();
   const walk = (l: Link) => {
-    if (seen.has(l.id)) return;
+    if (seen.has(l.id)) {
+      return;
+    }
     seen.add(l.id);
     out.push(l);
     childrenOf(model, l.id).forEach(walk);
@@ -393,8 +415,12 @@ export function isDescendantOrSelf(model: RobotModel, id: string, ancestorId: st
   let cur = linkById(model, id);
   const guard = new Set<string>();
   while (cur) {
-    if (cur.id === ancestorId) return true;
-    if (guard.has(cur.id)) return false;
+    if (cur.id === ancestorId) {
+      return true;
+    }
+    if (guard.has(cur.id)) {
+      return false;
+    }
     guard.add(cur.id);
     cur = linkById(model, cur.parentId);
   }
