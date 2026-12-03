@@ -1,6 +1,12 @@
 mod mcp;
 mod xacro;
 
+/// Quit so an installer that was just started can replace the app's files.
+#[tauri::command]
+fn quit_app(app: tauri::AppHandle) {
+    app.exit(0);
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -17,6 +23,7 @@ pub fn run() {
             mcp::mcp_respond,
             mcp::mcp_notify_tools_changed,
             xacro::xacro_expand,
+            quit_app,
         ])
         .run(tauri::generate_context!())
         .expect("error while running URDF Forge");

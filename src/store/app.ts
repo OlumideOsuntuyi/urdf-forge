@@ -73,6 +73,7 @@ interface State {
   view: ViewOptions;
   toasts: Toast[];
   panels: { left: boolean; right: boolean; bottom: boolean };
+  bottomTab: "problems" | "joints" | "motors";
   dialog: null | { id: string; props?: unknown };
 }
 
@@ -143,6 +144,7 @@ export const useApp = create<State & Actions>()((set, get) => ({
   },
   toasts: [],
   panels: { left: true, right: true, bottom: false },
+  bottomTab: "problems",
   dialog: null,
 
   edit(fn, opts) {
@@ -172,10 +174,14 @@ export const useApp = create<State & Actions>()((set, get) => ({
     gestureBase = get().model;
   },
   endGesture() {
-    if (!gestureBase) return;
+    if (!gestureBase) {
+      return;
+    }
     const base = gestureBase;
     gestureBase = null;
-    if (base === get().model) return;
+    if (base === get().model) {
+      return;
+    }
     set((s) => ({ past: [...s.past.slice(-HISTORY + 1), base], future: [] }));
   },
   setModel(m, opts) {
@@ -191,7 +197,9 @@ export const useApp = create<State & Actions>()((set, get) => ({
   },
   undo() {
     const { past, model, future } = get();
-    if (!past.length) return get().toast("Nothing to undo");
+    if (!past.length) {
+      return get().toast("Nothing to undo");
+    }
     set({
       model: past[past.length - 1],
       past: past.slice(0, -1),
@@ -201,7 +209,9 @@ export const useApp = create<State & Actions>()((set, get) => ({
   },
   redo() {
     const { past, model, future } = get();
-    if (!future.length) return get().toast("Nothing to redo");
+    if (!future.length) {
+      return get().toast("Nothing to redo");
+    }
     set({ model: future[0], future: future.slice(1), past: [...past, model], dirty: true });
   },
   select(selection) {

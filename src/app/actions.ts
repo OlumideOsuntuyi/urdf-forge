@@ -27,7 +27,8 @@ import { linkWorldMatrices } from "@/core/kinematics";
 import { computeInertial } from "@/core/inertial";
 import { bounds, massProperties } from "@/core/mesh/massprops";
 import { convexHull } from "@/core/mesh/hull";
-import { decimate, fitPrimitive, transformPositions } from "@/core/mesh/ops";
+import { fitPrimitive, transformPositions } from "@/core/mesh/ops";
+import { simplifyMesh } from "@/core/mesh/simplify";
 import { app } from "@/store/app";
 import { meshStore } from "@/store/meshStore";
 
@@ -44,7 +45,9 @@ export function parentWorld(m: RobotModel, L: Link): Matrix4 {
 /** Place a link (and with it its subtree) at a model-frame pose. */
 export function setLinkWorldIn(m: RobotModel, linkId: string, world: Matrix4): void {
   const L = linkById(m, linkId);
-  if (!L) return;
+  if (!L) {
+    return;
+  }
   L.origin = matrixToPose(parentWorld(m, L).invert().multiply(world));
 }
 
@@ -54,14 +57,18 @@ export function setLinkWorldIn(m: RobotModel, linkId: string, world: Matrix4): v
  */
 export function movePivotIn(m: RobotModel, linkId: string, newWorld: Matrix4): void {
   const L = linkById(m, linkId);
-  if (!L) return;
+  if (!L) {
+    return;
+  }
   const delta = newWorld.clone().invert().multiply(linkWorld(m, linkId));
   const q = new Quaternion();
   delta.decompose(new Vector3(), q, new Vector3());
-  for (const c of [...L.visuals, ...L.collisions])
+  for (const c of [...L.visuals, ...L.collisions]) {
     c.origin = matrixToPose(delta.clone().multiply(poseToMatrix(c.origin)));
-  for (const k of childrenOf(m, linkId))
+  }
+  for (const k of childrenOf(m, linkId)) {
     k.origin = matrixToPose(delta.clone().multiply(poseToMatrix(k.origin)));
+  }
   const com = new Vector3(...L.inertial.com).applyMatrix4(delta);
   L.inertial.com = [com.x, com.y, com.z];
   L.inertial.inertia = rotateInertia(L.inertial.inertia, q);
@@ -74,8 +81,12 @@ export function movePivotIn(m: RobotModel, linkId: string, newWorld: Matrix4): v
 /** Change a link's parent while keeping it where it is in the world. */
 export function reparentIn(m: RobotModel, linkId: string, parentId: string | null): boolean {
   const L = linkById(m, linkId);
-  if (!L) return false;
-  if (parentId && isDescendantOrSelf(m, parentId, linkId)) return false;
+  if (!L) {
+    return false;
+  }
+  if (parentId && isDescendantOrSelf(m, parentId, linkId)) {
+    return false;
+  }
   const w = linkWorld(m, linkId);
   L.parentId = parentId;
   setLinkWorldIn(m, linkId, w);
@@ -117,13 +128,16 @@ export function createMeshAsset(
 }
 
 export function materialFor(m: RobotModel, color: Rgba | null): string {
-  if (!color)
+  if (!color) {
     return (
       m.materials[0]?.id ??
       (m.materials.push(newMaterial("default", [0.56, 0.65, 0.73, 1])), m.materials[0].id)
     );
+  }
   const hit = m.materials.find((x) => x.rgba.every((v, i) => Math.abs(v - color[i]) < 1e-3));
-  if (hit) return hit.id;
+  if (hit) {
+    return hit.id;
+  }
   const mat = newMaterial(
     uniqueName(
       `color_${m.materials.length}`,
@@ -172,9 +186,13 @@ export function linkFromMeshIn(
 export function linkVisualSoup(L: Link): Float32Array {
   const chunks: Float32Array[] = [];
   for (const v of L.visuals) {
-    if (v.geometry.type !== "mesh") continue;
+    if (v.geometry.type !== "mesh") {
+      continue;
+    }
     const pos = meshStore.get(v.geometry.meshId);
-    if (pos) chunks.push(transformPositions(pos, poseToMatrix(v.origin, v.geometry.scale)));
+    if (pos) {
+      chunks.push(transformPositions(pos, poseToMatrix(v.origin, v.geometry.scale)));
+    }
   }
   const out = new Float32Array(chunks.reduce((a, c) => a + c.length, 0));
   let o = 0;
@@ -194,20 +212,27 @@ export function addCollisionIn(
   replace = false,
 ): Collision | null {
   const L = linkById(m, linkId);
-  if (!L) return null;
+  if (!L) {
+    return null;
+  }
   let col: Collision;
   const v0 = L.visuals[0];
   if (kind === "mesh") {
-    if (!v0) return null;
+    if (!v0) {
+      return null;
+    }
     col = { id: uid("col"), name: "", origin: clone(v0.origin), geometry: clone(v0.geometry) };
   } else {
     const soup = linkVisualSoup(L);
     if (!soup.length) {
       // Primitive visuals: copy them.
-      if (!v0) return null;
+      if (!v0) {
+        return null;
+      }
       col = { id: uid("col"), name: "", origin: clone(v0.origin), geometry: clone(v0.geometry) };
     } else if (kind === "hull" || kind === "simplified") {
-      const pos = kind === "hull" ? convexHull(soup) : decimate(soup, 0.15);
+      const pos =
+        kind === "hull" ? convexHull(soup) : simplifyMesh(soup, { ratio: 0.15 }).positions;
       const asset = createMeshAsset(
         m,
         `${L.name}_${kind === "hull" ? "hull" : "collision"}`,
@@ -231,29 +256,40 @@ export function addCollisionIn(
       };
     }
   }
-  if (replace) L.collisions = [];
+  if (replace) {
+    L.collisions = [];
+  }
   L.collisions.push(col);
   return col;
 }
 
 export function recomputeInertialIn(m: RobotModel, linkId: string): void {
   const L = linkById(m, linkId);
-  if (L) L.inertial = computeInertial(L, meshStore.get);
+  if (L) {
+    L.inertial = computeInertial(L, meshStore.get);
+  }
 }
 
 export function deleteLinkIn(m: RobotModel, linkId: string, keepChildren: boolean): void {
   const L = linkById(m, linkId);
-  if (!L) return;
+  if (!L) {
+    return;
+  }
   for (const k of childrenOf(m, linkId)) {
-    if (keepChildren) reparentIn(m, k.id, L.parentId);
-    else deleteLinkIn(m, k.id, false);
+    if (keepChildren) {
+      reparentIn(m, k.id, L.parentId);
+    } else {
+      deleteLinkIn(m, k.id, false);
+    }
   }
   m.links = m.links.filter((l) => l.id !== linkId);
 }
 
 export function duplicateLinkIn(m: RobotModel, linkId: string): Link | null {
   const L = linkById(m, linkId);
-  if (!L) return null;
+  if (!L) {
+    return null;
+  }
   const c = clone(L);
   c.id = uid("lnk");
   c.name = uniqueName(
@@ -308,7 +344,9 @@ export function importPartsIn(
       p.color,
     ),
   );
-  if (layout === "library") return [];
+  if (layout === "library") {
+    return [];
+  }
   if (layout === "single-link") {
     const first = linkFromMeshIn(m, assets[0], {
       name: safeName(originFile.replace(/\.[^.]+$/, ""), "part"),
@@ -336,7 +374,9 @@ export function importPartsIn(
   let parent = rootLinks(m)[0]?.id ?? null;
   for (const { a } of order) {
     const L = linkFromMeshIn(m, a, { parentId: parent });
-    if (!parent) parent = L.id;
+    if (!parent) {
+      parent = L.id;
+    }
     ids.push(L.id);
   }
   return ids;

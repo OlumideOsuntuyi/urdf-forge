@@ -11,7 +11,12 @@
     "opener:default",
     {
       "identifier": "opener:allow-open-path",
-      "allow": [{ "path": "$APPDATA/plugins" }, { "path": "$APPDATA/plugins/**" }]
+      "allow": [
+        { "path": "$APPDATA/plugins" },
+        { "path": "$APPDATA/plugins/**" },
+        { "path": "$APPCACHE/updates" },
+        { "path": "$APPCACHE/updates/**" }
+      ]
     },
     {
       "identifier": "opener:allow-open-url",
@@ -21,6 +26,8 @@
     {
       "identifier": "http:default",
       "allow": [
+        { "url": "https://api.github.com/repos/OlumideOsuntuyi/urdf-forge/releases/**" },
+        { "url": "https://release-assets.githubusercontent.com/**" },
         { "url": "https://raw.githubusercontent.com/**" },
         { "url": "https://github.com/**" },
         { "url": "https://codeload.github.com/**" },

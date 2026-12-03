@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { AlertTriangle, CheckCircle2, X, XCircle } from "lucide-react";
 import { useApp, app } from "@/store/app";
 import { validate } from "@/core/validate";
 import { hasJoint, jointName } from "@/core/model";
 import { clampJoint } from "@/core/kinematics";
 import { runCommand } from "@/commands/registry";
+import { MotorsPanel } from "./MotorsPanel";
 
 export function useProblems() {
   const model = useApp((s) => s.model);
@@ -12,12 +13,16 @@ export function useProblems() {
 }
 
 export function BottomPanel() {
-  const mode = useApp((s) => s.mode);
-  const [tab, setTab] = useState<"problems" | "joints">(mode === "edit" ? "problems" : "joints");
+  const tab = useApp((s) => s.bottomTab);
+  const setTab = (t: typeof tab) => app().set("bottomTab", t);
   const problems = useProblems();
   const errors = problems.filter((p) => p.level === "error").length;
   return (
-    <section className="bottom" aria-label="Problems and joints">
+    <section
+      className={tab === "motors" ? "bottom tall" : "bottom"}
+      aria-label="Problems, joints and motors"
+      data-tour="bottom-panel"
+    >
       <div className="panel-tabs" role="tablist">
         <button role="tab" aria-selected={tab === "problems"} onClick={() => setTab("problems")}>
           Problems{" "}
@@ -28,6 +33,14 @@ export function BottomPanel() {
         <button role="tab" aria-selected={tab === "joints"} onClick={() => setTab("joints")}>
           Joints
         </button>
+        <button
+          role="tab"
+          aria-selected={tab === "motors"}
+          onClick={() => setTab("motors")}
+          data-tour="motors-tab"
+        >
+          Motors
+        </button>
         <span className="grow" />
         <button
           className="icon-btn"
@@ -37,14 +50,16 @@ export function BottomPanel() {
           <X size={15} />
         </button>
       </div>
-      <div className="panel-body">{tab === "problems" ? <Problems /> : <Joints />}</div>
+      <div className="panel-body">
+        {tab === "problems" ? <Problems /> : tab === "joints" ? <Joints /> : <MotorsPanel />}
+      </div>
     </section>
   );
 }
 
 function Problems() {
   const problems = useProblems();
-  if (!problems.length)
+  if (!problems.length) {
     return (
       <div className="empty">
         <CheckCircle2 size={20} style={{ color: "var(--ok)" }} />
@@ -52,6 +67,7 @@ function Problems() {
         The robot passes every check URDF Forge knows about.
       </div>
     );
+  }
   return (
     <div role="list">
       {problems.map((p, i) => (
@@ -84,13 +100,14 @@ function Joints() {
       l.joint.type !== "floating" &&
       l.joint.type !== "planar",
   );
-  if (!joints.length)
+  if (!joints.length) {
     return (
       <div className="empty">
         No moving joints yet. Give a link a revolute, continuous or prismatic joint in the
         inspector.
       </div>
     );
+  }
   return (
     <div className="joints">
       {joints.map((L) => {
@@ -120,7 +137,9 @@ function Joints() {
               disabled={mimic || mode === "physics"}
               aria-label={jointName(L)}
               onChange={(e) => {
-                if (app().mode === "edit") app().set("mode", "pose");
+                if (app().mode === "edit") {
+                  app().set("mode", "pose");
+                }
                 app().set("jointValues", {
                   ...app().jointValues,
                   [L.id]: clampJoint(L, parseFloat(e.target.value)),

@@ -6,6 +6,37 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Update checker: at startup (at most once a day) and from **Help → Check for updates**, the
+  app asks GitHub for the latest release, shows its notes, downloads the installer for this
+  platform with progress and starts it (Windows installs and restarts; macOS opens the disk
+  image; Linux opens the package; Android downloads the APK). Versions can be skipped and the
+  check turned off in Settings → General.
+- Changelog viewer (**Help → Changelog**), and a "What's new" window on the first start after
+  an update.
+- Guided tours (**Help → Guided tours**): "Getting started" and "Collisions and motors" point
+  at the real controls, can do each step for you and move on when you have done it. New users
+  are offered the first tour once.
+- **Simplify collision** dialog with live before/after previews: quadric error metric mesh
+  simplification with a triangle budget, approximate convex decomposition into a few convex
+  pieces, or a single convex hull, for one link or every link with meshes.
+- Motor physics in the preview: DC-motor torque–speed curve (or an ideal actuator), URDF
+  velocity limits enforced, Coulomb and viscous joint friction on every joint, reflected rotor
+  inertia (armature), and PID position control with anti-windup. Settings are under **Drive
+  and control → Motor** and saved in the project.
+- **Motors** tab in the bottom panel: live torque, speed and power for every actuated joint,
+  and a motor test (step, sine, ramp or hold) that plots the response and reports rise time,
+  overshoot, settling time, final error and torque saturation, with advice.
+- Tutorial 8: light collisions and capable motors.
+
+### Changed
+
+- Wheel motors in the physics preview are limited to the joint's effort, as servo motors
+  already were.
+- The **Simplified** collision chip uses quadric simplification instead of vertex clustering,
+  so shapes keep their edges.
+
 ## [0.2.0] - 2026-11-10
 
 ### Added

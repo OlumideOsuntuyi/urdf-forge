@@ -17,6 +17,7 @@ import {
   type CollisionKind,
 } from "@/app/actions";
 import {
+  confirmDiscard,
   exportPackage,
   exportSingle,
   importDialog,
@@ -29,6 +30,9 @@ import { PROCEDURAL_ENVS } from "@/core/env/procedural";
 import { applyBuiltinEnvironment } from "@/samples/open";
 import { viewportRef } from "@/viewport/ref";
 import { pause, play, reset, setMode } from "@/sim/controller";
+import { checkForUpdates } from "@/app/updates";
+import { startTour } from "@/tutorial/tours";
+import { openMotorTest } from "@/ui/MotorsPanel";
 import { Box3, Matrix4, Vector3 } from "three";
 
 const hasLink = () => !!selectedLink();
@@ -177,7 +181,9 @@ export function registerBuiltinCommands(): void {
       run: () => {
         let id = "";
         app().edit((m) => (id = duplicateLinkIn(m, selectedLink()!.id)?.id ?? ""));
-        if (id) app().select({ kind: "link", linkId: id });
+        if (id) {
+          app().select({ kind: "link", linkId: id });
+        }
       },
     },
     {
@@ -346,7 +352,9 @@ export function registerBuiltinCommands(): void {
             geometry: structuredClone(geometry),
           });
           m.links.push(L);
-          if (parent) setLinkWorldIn(m, L.id, linkWorld(m, parent.id));
+          if (parent) {
+            setLinkWorldIn(m, L.id, linkWorld(m, parent.id));
+          }
           recomputeInertialIn(m, L.id);
           id = L.id;
         });
@@ -363,6 +371,14 @@ export function registerBuiltinCommands(): void {
         run: () => app().edit((m) => addCollisionIn(m, selectedLink()!.id, kind, true)),
       }),
     ),
+    {
+      id: "link.collision.simplifyDialog",
+      title: "Simplify collision…",
+      category: "Link",
+      keywords: "collider decimate reduce convex decomposition hull physics mesh",
+      enabled: () => hasLink() && editMode(),
+      run: () => app().openDialog("collision", { linkId: selectedLink()!.id }),
+    },
     {
       id: "link.recomputeInertia",
       title: "Recompute inertia of all links",
@@ -663,6 +679,51 @@ export function registerBuiltinCommands(): void {
       run: () => app().openDialog("shortcuts"),
     },
     {
+      id: "app.tours",
+      title: "Guided tours…",
+      category: "Help",
+      keywords: "tutorial help learn walkthrough onboarding",
+      run: () => app().openDialog("tours"),
+    },
+    {
+      id: "app.tour.basics",
+      title: "Tour: getting started",
+      category: "Help",
+      keywords: "tutorial learn",
+      run: () => startTour("basics"),
+    },
+    {
+      id: "app.tour.motors",
+      title: "Tour: collisions and motors",
+      category: "Help",
+      keywords: "tutorial learn physics",
+      run: () => startTour("collisions-motors"),
+    },
+    {
+      id: "app.changelog",
+      title: "Changelog (what's new)",
+      category: "Help",
+      keywords: "release notes version history",
+      run: () => app().openDialog("changelog"),
+    },
+    {
+      id: "app.checkUpdates",
+      title: "Check for updates…",
+      category: "Help",
+      keywords: "upgrade new version release download",
+      run: () => {
+        app().openDialog("update");
+        return checkForUpdates(true);
+      },
+    },
+    {
+      id: "sim.motorTest",
+      title: "Motor test…",
+      category: "Simulate",
+      keywords: "actuator torque servo step response pid tune",
+      run: () => openMotorTest(),
+    },
+    {
       id: "app.about",
       title: "About URDF Forge",
       category: "Help",
@@ -672,38 +733,47 @@ export function registerBuiltinCommands(): void {
   cmds.forEach(registerCommand);
 }
 
-function confirmDiscard(): boolean {
-  return !app().dirty || window.confirm("Discard unsaved changes?");
-}
-
 function deleteSelection(keepChildren: boolean) {
   const s = app().selection;
-  if (!s) return;
-  if (s.kind === "link") app().edit((m) => deleteLinkIn(m, s.linkId, keepChildren));
-  else if (s.kind === "visual" || s.kind === "collision")
+  if (!s) {
+    return;
+  }
+  if (s.kind === "link") {
+    app().edit((m) => deleteLinkIn(m, s.linkId, keepChildren));
+  } else if (s.kind === "visual" || s.kind === "collision") {
     app().edit((m) => {
       const L = linkById(m, s.linkId);
-      if (!L) return;
-      if (s.kind === "visual") L.visuals = L.visuals.filter((c) => c.id !== s.compId);
-      else L.collisions = L.collisions.filter((c) => c.id !== s.compId);
+      if (!L) {
+        return;
+      }
+      if (s.kind === "visual") {
+        L.visuals = L.visuals.filter((c) => c.id !== s.compId);
+      } else {
+        L.collisions = L.collisions.filter((c) => c.id !== s.compId);
+      }
       recomputeInertialIn(m, L.id);
     });
-  else if (s.kind === "mesh")
+  } else if (s.kind === "mesh") {
     app().edit((m) => {
       const used = m.links.some((l) =>
         [...l.visuals, ...l.collisions].some(
           (c) => c.geometry.type === "mesh" && c.geometry.meshId === s.meshId,
         ),
       );
-      if (used) throw new Error("That part is used by a link. Delete the link first.");
+      if (used) {
+        throw new Error("That part is used by a link. Delete the link first.");
+      }
       m.meshes = m.meshes.filter((x) => x.id !== s.meshId);
     });
+  }
   app().select(null);
 }
 
 function movePivot(where: "centre" | "com" | "parent" | "unrotate") {
   const L = selectedLink();
-  if (!L) return;
+  if (!L) {
+    return;
+  }
   app().edit((m) => {
     const w = linkWorld(m, L.id);
     const target = w.clone();
@@ -729,11 +799,14 @@ function geometryCentre(m: RobotModel, linkId: string): Vector3 {
     const tf = poseToMatrix(v.origin, g.type === "mesh" ? g.scale : undefined);
     if (g.type === "mesh") {
       const a = m.meshes.find((x) => x.id === g.meshId);
-      if (a)
+      if (a) {
         box.union(
           new Box3(new Vector3(...a.bbox.min), new Vector3(...a.bbox.max)).applyMatrix4(tf),
         );
-    } else box.expandByPoint(new Vector3().applyMatrix4(tf));
+      }
+    } else {
+      box.expandByPoint(new Vector3().applyMatrix4(tf));
+    }
   }
   return box.isEmpty() ? new Vector3(...L.inertial.com) : box.getCenter(new Vector3());
 }
@@ -753,6 +826,8 @@ function togglePanel(which: "left" | "right" | "bottom") {
   const open = !p[which];
   const next = { ...p, [which]: open };
   // Only one drawer at a time on narrow screens.
-  if (open && isNarrow() && which !== "bottom") next[which === "left" ? "right" : "left"] = false;
+  if (open && isNarrow() && which !== "bottom") {
+    next[which === "left" ? "right" : "left"] = false;
+  }
   app().set("panels", next);
 }

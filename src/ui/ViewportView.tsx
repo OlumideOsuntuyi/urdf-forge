@@ -51,28 +51,40 @@ export function ViewportView({ dragging }: { dragging: boolean }) {
   useEffect(() => {
     const v = new Viewport(host.current!, {
       onPick(hit, mods) {
-        if (!hit) return app().select(null);
-        if (mods.alt || mods.shift)
+        if (!hit) {
+          return app().select(null);
+        }
+        if (mods.alt || mods.shift) {
           app().select({ kind: hit.kind, linkId: hit.linkId, compId: hit.compId });
-        else app().select({ kind: "link", linkId: hit.linkId });
+        } else {
+          app().select({ kind: "link", linkId: hit.linkId });
+        }
       },
       onGizmoStart: () => app().beginGesture(),
       onGizmoEnd: () => app().endGesture(),
       onGizmoMove(world, target) {
         const sel = app().selection;
-        if (!sel || !("linkId" in sel)) return;
+        if (!sel || !("linkId" in sel)) {
+          return;
+        }
         app().preview((m) => {
-          if (target === "link") setLinkWorldIn(m, sel.linkId, world);
-          else if (target === "pivot") movePivotIn(m, sel.linkId, world);
-          else {
+          if (target === "link") {
+            setLinkWorldIn(m, sel.linkId, world);
+          } else if (target === "pivot") {
+            movePivotIn(m, sel.linkId, world);
+          } else {
             const L = linkById(m, sel.linkId);
-            if (!L) return;
+            if (!L) {
+              return;
+            }
             const comps =
               sel.kind === "visual" || sel.kind === "collision"
                 ? [...L.visuals, ...L.collisions].filter((c) => c.id === sel.compId)
                 : L.visuals.slice(0, 1);
             const local = matrixToPose(linkWorld(m, L.id).invert().multiply(world));
-            for (const c of comps) c.origin = local;
+            for (const c of comps) {
+              c.origin = local;
+            }
           }
         });
       },
@@ -123,13 +135,16 @@ export function ViewportView({ dragging }: { dragging: boolean }) {
 
   const tool = useApp((s) => s.tool);
   useEffect(() => {
-    if (tool !== "mate") setHint(null);
-    else setHint("Click a face on the part to move.");
+    if (tool !== "mate") {
+      setHint(null);
+    } else {
+      setHint("Click a face on the part to move.");
+    }
   }, [tool]);
 
   const empty = useApp((s) => s.model.links.length === 0);
   return (
-    <div className="viewport" ref={host}>
+    <div className="viewport" ref={host} data-tour="viewport">
       <ToolStrip />
       <ViewControls />
       <ModeBar />
@@ -155,10 +170,12 @@ function ToolStrip() {
   const space = useApp((s) => s.gizmoSpace);
   const snap = useApp((s) => s.snap);
   const mode = useApp((s) => s.mode);
-  if (mode !== "edit") return null;
+  if (mode !== "edit") {
+    return null;
+  }
   return (
     <div className="vp-overlay tl">
-      <div className="floating vertical" role="toolbar" aria-label="Tools">
+      <div className="floating vertical" role="toolbar" aria-label="Tools" data-tour="tools">
         <IconButton
           icon={<MousePointer2 size={16} />}
           label="Select"
@@ -375,10 +392,12 @@ function ModeBar() {
   const envName = useApp((s) => s.environment.name);
   const [envMenu, setEnvMenu] = useState<HTMLElement | null>(null);
   const envBtn = useRef<HTMLButtonElement>(null);
-  if (!hasLinks) return null;
+  if (!hasLinks) {
+    return null;
+  }
   return (
     <div className="vp-overlay bc">
-      <div className="floating">
+      <div className="floating" data-tour="mode-bar">
         <button
           ref={envBtn}
           className="btn ghost sm"
@@ -497,7 +516,7 @@ function ModeBar() {
 function Welcome() {
   return (
     <div className="welcome">
-      <div className="welcome-card">
+      <div className="welcome-card" data-tour="welcome">
         <img src="./logo.svg" alt="" />
         <h1>Build a robot description</h1>
         <p>

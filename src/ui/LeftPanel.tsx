@@ -38,7 +38,7 @@ export function LeftPanel() {
   const [tab, setTab] = useState<"robot" | "components" | "parts">("robot");
   const parts = useApp((s) => s.model.meshes.length);
   return (
-    <aside className="side left" aria-label="Robot">
+    <aside className="side left" aria-label="Robot" data-tour="robot-panel">
       <div className="panel-tabs" role="tablist">
         <button role="tab" aria-selected={tab === "robot"} onClick={() => setTab("robot")}>
           Robot
@@ -88,11 +88,16 @@ function Outliner() {
   const [closed, setClosed] = useState<Set<string>>(new Set());
   const [menu, setMenu] = useState<{ el: HTMLElement } | null>(null);
   const matches = useMemo(() => {
-    if (!q.trim()) return null;
+    if (!q.trim()) {
+      return null;
+    }
     const s = q.toLowerCase();
     const hit = new Set<string>();
-    for (const L of model.links)
-      if (L.name.toLowerCase().includes(s) || L.joint.name.toLowerCase().includes(s)) hit.add(L.id);
+    for (const L of model.links) {
+      if (L.name.toLowerCase().includes(s) || L.joint.name.toLowerCase().includes(s)) {
+        hit.add(L.id);
+      }
+    }
     // Keep ancestors of matches visible.
     for (const id of [...hit]) {
       let p = model.links.find((l) => l.id === id)?.parentId;
@@ -108,15 +113,20 @@ function Outliner() {
     e.preventDefault();
     const link = e.dataTransfer.getData("forge/link");
     const mesh = e.dataTransfer.getData("forge/mesh");
-    if (link) app().edit((m) => reparentIn(m, link, null));
-    if (mesh)
+    if (link) {
+      app().edit((m) => reparentIn(m, link, null));
+    }
+    if (mesh) {
       app().edit((m) => {
         const a = m.meshes.find((x) => x.id === mesh);
-        if (a) app().select({ kind: "link", linkId: linkFromMeshIn(m, a, { parentId: null }).id });
+        if (a) {
+          app().select({ kind: "link", linkId: linkFromMeshIn(m, a, { parentId: null }).id });
+        }
       });
+    }
   };
 
-  if (!model.links.length)
+  if (!model.links.length) {
     return (
       <div className="panel-body">
         <div className="empty">
@@ -133,6 +143,7 @@ function Outliner() {
         </div>
       </div>
     );
+  }
 
   return (
     <>
@@ -171,8 +182,11 @@ function Outliner() {
             toggle={(id) =>
               setClosed((c) => {
                 const n = new Set(c);
-                if (n.has(id)) n.delete(id);
-                else n.add(id);
+                if (n.has(id)) {
+                  n.delete(id);
+                } else {
+                  n.add(id);
+                }
                 return n;
               })
             }
@@ -229,7 +243,9 @@ const TreeNode = memo(function TreeNode({
   onMenu,
 }: NodeProps) {
   const [drop, setDrop] = useState(false);
-  if (matches && !matches.has(L.id)) return null;
+  if (matches && !matches.has(L.id)) {
+    return null;
+  }
   const kids = childrenOf(model, L.id);
   const open = !closed.has(L.id) || !!matches;
   const sel = selection?.kind === "link" && selection.linkId === L.id;
@@ -262,16 +278,20 @@ const TreeNode = memo(function TreeNode({
           setDrop(false);
           const link = e.dataTransfer.getData("forge/link");
           const mesh = e.dataTransfer.getData("forge/mesh");
-          if (link && link !== L.id)
+          if (link && link !== L.id) {
             app().edit((m) => {
-              if (!reparentIn(m, link, L.id))
+              if (!reparentIn(m, link, L.id)) {
                 throw new Error("A link cannot become a child of its own descendant.");
+              }
             });
-          if (mesh)
+          }
+          if (mesh) {
             app().edit((m) => {
               const a = m.meshes.find((x) => x.id === mesh);
               const target = m.links.find((x) => x.id === L.id);
-              if (!a || !target) return;
+              if (!a || !target) {
+                return;
+              }
               if (e.altKey) {
                 // Alt+drop: add the part as another visual of this link.
                 target.visuals.push({
@@ -282,9 +302,11 @@ const TreeNode = memo(function TreeNode({
                   materialId: target.visuals[0]?.materialId ?? null,
                 });
                 recomputeInertialIn(m, target.id);
-              } else
+              } else {
                 app().select({ kind: "link", linkId: linkFromMeshIn(m, a, { parentId: L.id }).id });
+              }
             });
+          }
         }}
         onClick={() => app().select({ kind: "link", linkId: L.id })}
         onDoubleClick={() => {
@@ -391,14 +413,18 @@ function PartsLibrary() {
   const selection = useApp((s) => s.selection);
   const used = useApp((s) => {
     const set = new Set<string>();
-    for (const l of s.model.links)
-      for (const c of [...l.visuals, ...l.collisions])
-        if (c.geometry.type === "mesh") set.add(c.geometry.meshId);
+    for (const l of s.model.links) {
+      for (const c of [...l.visuals, ...l.collisions]) {
+        if (c.geometry.type === "mesh") {
+          set.add(c.geometry.meshId);
+        }
+      }
+    }
     return [...set].sort().join(",");
   });
   const [q, setQ] = useState("");
   const list = meshes.filter((m) => m.name.toLowerCase().includes(q.toLowerCase()));
-  if (!meshes.length)
+  if (!meshes.length) {
     return (
       <div className="panel-body">
         <div className="empty">
@@ -413,6 +439,7 @@ function PartsLibrary() {
         </div>
       </div>
     );
+  }
   const usedSet = new Set(used.split(","));
   return (
     <>
@@ -454,7 +481,9 @@ function PartCard({
       onDoubleClick={() =>
         app().edit((m) => {
           const a = m.meshes.find((x) => x.id === asset.id);
-          if (a) app().select({ kind: "link", linkId: linkFromMeshIn(m, a).id });
+          if (a) {
+            app().select({ kind: "link", linkId: linkFromMeshIn(m, a).id });
+          }
         })
       }
       title={`${asset.name}\n${asset.triangles.toLocaleString()} triangles\nfrom ${asset.origin}\nDouble-click to add as a link`}
@@ -484,7 +513,9 @@ const PartThumb = memo(function PartThumb({ id, color }: { id: string; color: nu
   useEffect(() => {
     const cv = ref.current;
     const pos = meshStore.get(id);
-    if (!cv || !pos) return;
+    if (!cv || !pos) {
+      return;
+    }
     const W = (cv.width = 160);
     const H = (cv.height = 96);
     const ctx = cv.getContext("2d")!;
