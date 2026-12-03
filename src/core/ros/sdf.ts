@@ -15,6 +15,8 @@ import { fmt, fmt3, matrixToPose, normalize } from "../math";
 import { linkWorldMatrices } from "../kinematics";
 import { meshFileFor, meshUri, xmlEscape } from "./urdf";
 
+const WORLD = "world";
+
 function geometry(
   model: RobotModel,
   g: Geometry,
@@ -41,6 +43,8 @@ export function generateSdf(model: RobotModel): string {
     `  <model name="${safeName(model.robot, "robot")}">`,
   ];
   for (const L of orderedLinks(model)) {
+    // "world" is reserved in SDF. Joints keep it as their parent, which fixes the model there.
+    if (L.name === WORLD) continue;
     const p = matrixToPose(world.get(L.id) ?? new Matrix4());
     const I = L.inertial.inertia;
     o.push(`    <link name="${xmlEscape(L.name)}">`);
@@ -76,20 +80,27 @@ export function generateSdf(model: RobotModel): string {
     o.push("    </link>");
   }
   for (const L of orderedLinks(model)) {
-    if (!hasJoint(model, L)) continue;
+    if (!hasJoint(model, L) || L.name === WORLD) continue;
     const j = L.joint;
-    const type = j.type === "continuous" ? "revolute" : j.type === "floating" ? "ball" : j.type;
+    // SDF has no planar joint, and a free body is how SDF says "floating": leave both out.
+    if (j.type === "planar" || j.type === "floating") {
+      o.push(
+        `    <!-- ${xmlEscape(jointName(L))}: URDF ${j.type} joint has no SDF equivalent; ${xmlEscape(L.name)} is a free body. -->`,
+      );
+      continue;
+    }
+    const type = j.type === "continuous" ? "revolute" : j.type;
     o.push(`    <joint name="${xmlEscape(jointName(L))}" type="${type}">`);
     o.push(`      <parent>${xmlEscape(linkById(model, L.parentId)!.name)}</parent>`);
     o.push(`      <child>${xmlEscape(L.name)}</child>`);
-    if (ARTICULATED.includes(j.type) || j.type === "planar") {
+    if (ARTICULATED.includes(j.type)) {
       o.push("      <axis>");
       o.push(`        <xyz>${fmt3(normalize(j.axis))}</xyz>`);
       if (j.type === "continuous")
         o.push(
           `        <limit><lower>-1e16</lower><upper>1e16</upper><effort>${fmt(j.effort, 4)}</effort><velocity>${fmt(j.velocity, 4)}</velocity></limit>`,
         );
-      else if (j.type !== "planar")
+      else
         o.push(
           `        <limit><lower>${fmt(j.lower)}</lower><upper>${fmt(j.upper)}</upper><effort>${fmt(j.effort, 4)}</effort><velocity>${fmt(j.velocity, 4)}</velocity></limit>`,
         );

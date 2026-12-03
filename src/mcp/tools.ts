@@ -20,6 +20,7 @@ import { generateUrdf } from "@/core/ros/urdf";
 import { TARGET_IDS, isTargetId } from "@/core/ros/targets";
 import { validate } from "@/core/validate";
 import { app } from "@/store/app";
+import { confirmDiscard } from "@/app/io";
 import type { McpTool, McpToolResult } from "@/plugins/api";
 import {
   addCollisionIn,
@@ -494,6 +495,9 @@ export function registerBuiltinTools(screenshot: () => string | null) {
     handler: async ({ id }) => {
       const s = SAMPLES.find((x) => x.id === id);
       if (!s) throw new Error(`No sample "${String(id)}". Call list_samples.`);
+      // The person at the app decides whether unsaved work may be replaced, not the client.
+      if (s.kind === "robot" && !confirmDiscard())
+        throw new Error("The user kept the open project, which has unsaved changes.");
       const skipped = await openSample(s, () => {});
       return `Opened ${s.name}${skipped.length ? ` (${skipped.length} parts skipped)` : ""}.`;
     },

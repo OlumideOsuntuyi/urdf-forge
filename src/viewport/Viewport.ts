@@ -382,6 +382,7 @@ export class Viewport {
       return geo;
     }
     const key = JSON.stringify(g);
+    this.usedPrimitives.add(key);
     const cached = this.geoCache.get(key);
     if (cached) return cached.geo;
     let geo: THREE.BufferGeometry;
@@ -489,14 +490,28 @@ export class Viewport {
     return entry.edges;
   }
 
+  /**
+   * Remove a group's children and free what they own. Geometry from the cache is shared across
+   * rebuilds, and ArrowHelper parts share one geometry between all arrows, so those are kept.
+   */
   private clearGroup(g: THREE.Object3D) {
+    const shared = new Set<THREE.BufferGeometry>();
+    for (const e of this.geoCache.values()) {
+      shared.add(e.geo);
+      if (e.edges) shared.add(e.edges);
+    }
     g.traverse((o) => {
       if (o instanceof CSS2DObject) o.element.remove();
       const m = (o as THREE.Mesh).material;
       if (m) (Array.isArray(m) ? m : [m]).forEach((x) => x.dispose());
+      const geo = (o as THREE.Mesh).geometry;
+      if (geo && !shared.has(geo) && !(o.parent instanceof THREE.ArrowHelper)) geo.dispose();
     });
     g.clear();
   }
+
+  /** Primitive geometry used by the current rebuild; other cached primitives are freed. */
+  private usedPrimitives = new Set<string>();
 
   private rebuild() {
     const s = this.state!;
@@ -511,6 +526,7 @@ export class Viewport {
       }
     this.clearGroup(this.robot);
     this.clearGroup(this.overlays);
+    this.usedPrimitives.clear();
     this.linkObjs.clear();
     this.pickables = [];
     const selLink = s.selection && "linkId" in s.selection ? s.selection.linkId : null;
@@ -556,6 +572,13 @@ export class Viewport {
       this.linkObjs.set(L.id, grp);
       this.addLinkOverlays(L, grp, size, L.id === selLink);
     }
+    // Every size edit or slider scrub makes a new primitive key; free the ones now unused.
+    for (const [k, e] of this.geoCache)
+      if (k.startsWith("{") && !this.usedPrimitives.has(k)) {
+        e.geo.dispose();
+        e.edges?.dispose();
+        this.geoCache.delete(k);
+      }
     // Poses first: the floor height depends on where the links are.
     this.applyPoses();
     this.layoutEnvironment(size);

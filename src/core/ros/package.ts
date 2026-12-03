@@ -17,6 +17,7 @@ import type { Environment } from "../env/types";
 import { meshFileFor, xmlEscape } from "./urdf";
 import { writeObj } from "../mesh/uv";
 import { usedTextureKeys } from "../project";
+import { EXPORTABLE_PACKAGE_NAME, isSafeRelativePath } from "../paths";
 
 export type PackageFiles = Map<string, string | Uint8Array>;
 
@@ -120,10 +121,21 @@ export function buildPackage(
   }
   files.set("rviz/view.rviz", rvizConfig(model));
   files.set("package.xml", packageXml(model, targets, dd));
-  files.set("CMakeLists.txt", cmakeLists(model));
+  files.set("CMakeLists.txt", cmakeLists(model, installDirs(files)));
   files.set("README.md", readme(model, targets, def, dd));
   if (opts.projectJson) files.set(`${robot}.forge.json`, opts.projectJson);
   return files;
+}
+
+/**
+ * Why the package cannot be written safely, or null. The package name becomes the top folder
+ * and is pasted into the launch files, and every file must stay inside the package folder.
+ */
+export function unsafeExport(model: RobotModel, files: PackageFiles): string | null {
+  if (!EXPORTABLE_PACKAGE_NAME.test(model.packageName))
+    return `Package name "${model.packageName}" may only use letters, digits and underscores.`;
+  const bad = [...files.keys()].find((p) => !isSafeRelativePath(p));
+  return bad ? `The file path "${bad}" would be written outside the package folder.` : null;
 }
 
 function rootName(model: RobotModel): string {
@@ -550,13 +562,26 @@ function escapeText(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-export function cmakeLists(model: RobotModel): string {
+/**
+ * Top-level folders that hold at least one file. CMake's install(DIRECTORY) fails on a folder
+ * that does not exist, such as the mesh folder of a robot made only of primitives.
+ */
+function installDirs(files: PackageFiles): string[] {
+  const dirs = new Set<string>();
+  for (const p of files.keys()) {
+    const i = p.indexOf("/");
+    if (i > 0) dirs.add(p.slice(0, i));
+  }
+  return [...dirs].sort();
+}
+
+export function cmakeLists(model: RobotModel, dirs: string[]): string {
   return `cmake_minimum_required(VERSION 3.8)
 project(${model.packageName})
 
 find_package(ament_cmake REQUIRED)
 
-install(DIRECTORY config launch ${model.meshDir} rviz sdf urdf worlds${usedTextureKeys(model).size ? " materials" : ""}
+install(DIRECTORY ${dirs.join(" ")}
   DESTINATION share/\${PROJECT_NAME})
 
 ament_package()

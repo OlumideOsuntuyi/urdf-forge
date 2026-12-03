@@ -17,6 +17,7 @@ import {
   type SensorType,
   type Vec3,
 } from "../model";
+import { rotateInertia, rpyToQuat } from "../math";
 
 const nums = (s: string | null, n: number, dflt: number[]): number[] => {
   const v = (s ?? "").trim().split(/\s+/).map(Number);
@@ -189,10 +190,11 @@ export function importUrdf(
     const ine = kid(el, "inertial");
     if (ine) {
       L.inertial.mass = num(kid(ine, "mass")?.getAttribute("value") ?? null, 0.001);
-      L.inertial.com = pose(ine).xyz;
+      const at = pose(ine);
+      L.inertial.com = at.xyz;
       const it = kid(ine, "inertia");
-      if (it)
-        L.inertial.inertia = {
+      if (it) {
+        const I = {
           ixx: num(it.getAttribute("ixx"), 1e-4),
           iyy: num(it.getAttribute("iyy"), 1e-4),
           izz: num(it.getAttribute("izz"), 1e-4),
@@ -200,6 +202,9 @@ export function importUrdf(
           iyz: num(it.getAttribute("iyz"), 0),
           ixz: num(it.getAttribute("ixz"), 0),
         };
+        // The tensor is given in the rotated inertial frame; the model keeps it link-aligned.
+        L.inertial.inertia = at.rpy.some((a) => a !== 0) ? rotateInertia(I, rpyToQuat(at.rpy)) : I;
+      }
     } else {
       // No <inertial>: a massless frame (sensor mounts, footprints). URDF tools lump these into
       // their parent, so a default mass here would shift the robot's centre of mass.

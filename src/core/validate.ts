@@ -7,6 +7,7 @@ import {
   rootLinks,
   type RobotModel,
 } from "./model";
+import { isSafeDirName, PACKAGE_NAME } from "./paths";
 
 export type IssueLevel = "error" | "warning";
 
@@ -29,10 +30,15 @@ export function validate(model: RobotModel): Issue[] {
       "error",
       `${roots.length} root links (${roots.map((l) => l.name).join(", ")}). URDF needs exactly one tree.`,
     );
-  if (!/^[a-z][a-z0-9_]*$/.test(model.packageName))
+  if (!PACKAGE_NAME.test(model.packageName))
     add(
       "error",
       `Package name "${model.packageName}" must be lower case letters, digits and underscores (REP 144).`,
+    );
+  if (!isSafeDirName(model.meshDir))
+    add(
+      "error",
+      `Mesh folder "${model.meshDir}" must be a single folder name (letters, digits, - and _).`,
     );
 
   const linkNames = new Map<string, number>();

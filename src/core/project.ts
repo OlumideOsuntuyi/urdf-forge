@@ -4,7 +4,8 @@
  * never breaks a project.
  */
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from "fflate";
-import { newModel, type RobotModel } from "./model";
+import { newModel, safeName, type RobotModel } from "./model";
+import { cleanDirName, cleanFileName, isSafeFileName } from "./paths";
 import { parseStl, writeStl } from "./mesh/stl";
 
 export const PROJECT_EXT = "forge";
@@ -54,6 +55,7 @@ export function loadProject(bytes: Uint8Array): Required<Project> {
   delete raw.app;
   const base = newModel(raw.robot);
   const model: RobotModel = { ...base, ...raw, export: { ...base.export, ...raw.export } };
+  cleanPaths(model);
   const meshes = new Map<string, Float32Array>();
   for (const m of model.meshes) {
     const f = files[`meshes/${m.id}.stl`];
@@ -65,4 +67,27 @@ export function loadProject(bytes: Uint8Array): Required<Project> {
     if (f) textures.set(key, f);
   }
   return { model, meshes, textures };
+}
+
+/**
+ * Project files can come from anyone, and the mesh folder, mesh file names and texture keys
+ * become paths when the package is exported. Replace any that could leave the package folder.
+ */
+function cleanPaths(model: RobotModel): void {
+  model.meshDir = cleanDirName(model.meshDir);
+  const taken = new Set<string>();
+  for (const m of model.meshes) {
+    let file = cleanFileName(m.file, `${safeName(m.name, "part")}.stl`);
+    if (!/\.stl$/i.test(file)) file += ".stl";
+    const stem = file.replace(/\.stl$/i, "");
+    for (let i = 2; taken.has(file.toLowerCase()); i++) file = `${stem}_${i}.stl`;
+    taken.add(file.toLowerCase());
+    m.file = file;
+  }
+  for (const mat of model.materials) {
+    const maps = mat.textures?.maps;
+    if (!maps) continue;
+    for (const [k, key] of Object.entries(maps))
+      if (!isSafeFileName(key)) delete maps[k as keyof typeof maps];
+  }
 }
