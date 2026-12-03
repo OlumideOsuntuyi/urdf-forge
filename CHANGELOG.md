@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-03
+
 ### Added
 
 - Update checker: at startup (at most once a day) and from **Help → Check for updates**, the
@@ -36,6 +38,27 @@ All notable changes to this project are documented here. The format follows
   already were.
 - The **Simplified** collision chip uses quadric simplification instead of vertex clustering,
   so shapes keep their edges.
+
+### Fixed
+
+- URDF import rotates inertia given in a rotated `<inertial>` frame, so it is no longer
+  applied in the wrong axes.
+- SDF export skips the reserved `world` link and leaves out planar and floating joints, which
+  SDF cannot express, instead of writing an invalid model.
+- `CMakeLists.txt` installs only folders that exist, so a robot made only of primitives builds
+  with colcon.
+- The viewport freed no geometry between rebuilds; long editing sessions now keep their
+  memory use flat.
+- Opening a project or URDF (dropped, or through the MCP `open_sample` tool) asks before
+  replacing unsaved work.
+
+### Security
+
+- Project files are untrusted input: mesh folders, mesh file names and texture keys that could
+  write outside the export folder are replaced on load, and package names and paths are
+  checked again before anything is written.
+- Android release APKs are signed from repository secrets, and the release fails if the APK
+  is not signed.
 
 ## [0.2.0] - 2026-11-10
 
@@ -127,6 +150,7 @@ Tauri application.
 - Six themes, three densities, command palette and keyboard shortcuts.
 - Builds for Windows, macOS, Linux and Android.
 
-[Unreleased]: https://github.com/OlumideOsuntuyi/urdf-forge/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/OlumideOsuntuyi/urdf-forge/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/OlumideOsuntuyi/urdf-forge/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/OlumideOsuntuyi/urdf-forge/releases/tag/v0.2.0
 [0.1.0]: https://github.com/OlumideOsuntuyi/urdf-forge/releases/tag/v0.1.0
